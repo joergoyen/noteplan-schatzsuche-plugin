@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 – 2026-12-06
+
+- Settings are read more robustly; `onSettingsUpdated` added.
+- Raindrop reminder button removed; Raindrop search syntax hidden without a token.
+- README: close the settings dialog and reload the view after saving the token.
+- `plugin.json` lists the view files in `plugin.dependencies`, so NotePlan checks that a release contains all files.
+
 ## 1.0.0 – 2026-11-23
 
 First public version.

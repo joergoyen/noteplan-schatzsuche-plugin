@@ -4,7 +4,7 @@
   "plugin.name": "🪎 Schatzsuche",
   "plugin.description": "A treasure hunt for your notes: instant search in the sidebar, quick-search buttons, filters by date, heading, folder and task state, a collecting box (Schatzkiste) to save picked results as Markdown, and optional Raindrop.io bookmarks. English and German.",
   "plugin.author": "Jörg Oyen",
-  "plugin.version": "1.0.0",
+  "plugin.version": "1.0.1",
   "plugin.url": "https://github.com/joergoyen/noteplan-schatzsuche-plugin",
   "plugin.icon": "treasure-chest",
   "plugin.iconColor": "orange-500",
@@ -13,6 +13,7 @@
   "plugin.sidebarView": true,
   "plugin.sidebarTitle": "Schatzsuche",
   "plugin.script": "script.js",
+  "plugin.dependencies": ["index.html", "app.js", "styles.css"],
   "plugin.commands": [
     {
       "name": "Schatzsuche",
