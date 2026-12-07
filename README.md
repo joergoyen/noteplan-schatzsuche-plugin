@@ -1,6 +1,6 @@
 # 🪎 Schatzsuche – a treasure hunt for your notes
 
-A search view for the [NotePlan](https://noteplan.co) sidebar. Type, press Enter, see every matching line, and open the note with one click. *Schatzsuche* is German for "treasure hunt".
+A search view for the [NotePlan](https://noteplan.co) sidebar. Type and see every matching line as you go, and open the note with one click. *Schatzsuche* is German for "treasure hunt".
 
 [Deutsch](README.de.md)
 

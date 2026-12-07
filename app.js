@@ -24,7 +24,7 @@ const cut=(t,n)=>n&&t.length>n?t.slice(0,n).replace(/\s+\S*$/,'')+' …':t;
 /* ---------- language ---------- */
 const I18N={
 en:{
- 'ph.search':'Search your treasures … (Enter)',
+ 'ph.search':'Search your treasures …',
  'r.word':'Whole word','t.word':'Turn the last search word into an exact whole word',
  'r.notes':'Notes only','t.notes':'Only project notes',
  'r.journal':'Journal DAYS days','t.journal':'Calendar notes of the last DAYS days',
@@ -69,7 +69,7 @@ en:{
   ['Click on a title','opens the note · ⌥ split view · ⌘ new window · ↑↓ + Enter']]
 },
 de:{
- 'ph.search':'Schatz suchen … (Enter)',
+ 'ph.search':'Schatz suchen …',
  'r.word':'Ganzes Wort','t.word':'Letztes Suchwort als ganzes Wort',
  'r.notes':'Nur Notizen','t.notes':'Nur Projektnotizen',
  'r.journal':'Tagebuch DAYS Tage','t.journal':'Tagesnotizen der letzten DAYS Tage',
@@ -432,7 +432,7 @@ q.addEventListener('keydown',e=>{
     e.preventDefault();
     const g=($('#results')._data||[])[sel];
     if(sel>=0&&g&&q.value.trim()===lastQuery)openHit(g,{alt:e.altKey,meta:e.metaKey});
-    else search();
+    else{clearTimeout(liveTimer);search()}
     return}
   if(e.key==='Escape'){q.value='';recipeState();search()}
 });
@@ -466,7 +466,21 @@ $('#recipes').onclick=e=>{
   }
   q.value=t.join(' ')+(t.length?' ':'');recipeState();q.focus();search();
 };
-q.addEventListener('input',recipeState);
+/* live search: runs after a short pause while typing (Enter still works) */
+let liveTimer=null;
+function liveSearch(){
+  clearTimeout(liveTimer);
+  const v=q.value.trim();
+  if(v===lastQuery)return;
+  if(!v){search();return}
+  if(/(^|\s)[-+]?[\wüÜ]+:$/.test(v))return;                 /* operator still without value, e.g. heading: */
+  if((v.match(/"/g)||[]).length%2)return;                    /* quote still open */
+  const text=v.replace(/(^|\s)[-+]?[\wüÜ]+:\S*/g,' ').replace(/[\s"#@*?+-]/g,'');
+  const op=/(^|\s)[-+]?[\wüÜ]+:\S+/.test(v);
+  if(text.length<3&&!op)return;                              /* wait for 3 letters or a complete filter */
+  liveTimer=setTimeout(search,/(^|\s)in:(raindrop|rd)\b/i.test(v)?800:400); /* Raindrop: fewer API calls */
+}
+q.addEventListener('input',()=>{recipeState();liveSearch()});
 function viewState(){
   document.querySelectorAll('#view [data-text]').forEach(b=>b.classList.toggle('on',b.dataset.text===VIEW.text));
   $('#view [data-img]').classList.toggle('on',VIEW.img);

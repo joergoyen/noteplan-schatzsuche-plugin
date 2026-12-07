@@ -1,6 +1,6 @@
 # 🪎 Schatzsuche – eigene Suche für NotePlan
 
-Eine Suchansicht für die Seitenleiste von [NotePlan](https://noteplan.co). Suchwort tippen, Enter drücken, jede passende Zeile sehen und die Notiz mit einem Klick öffnen.
+Eine Suchansicht für die Seitenleiste von [NotePlan](https://noteplan.co). Suchwort tippen und schon beim Tippen jede passende Zeile sehen und die Notiz mit einem Klick öffnen.
 
 [English](README.md)
 
