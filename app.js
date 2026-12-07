@@ -5,7 +5,9 @@
 const $=s=>document.querySelector(s);
 const q=$('#q');
 let ready=false,sortDate=false,seq=0,lastQuery='',sel=-1;
-const SETTINGS={language:'auto',treasureTag:'#schatz',raindropToken:''};
+const SETTINGS={language:'auto',treasureTag:'#schatz',raindropToken:'',maxResults:60,recentDays:30,scanDays:400};
+/* number setting: whole number within [min,max], else the default */
+const num=(v,d,min,max)=>{const n=parseInt(String(v??'').trim(),10);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
 
 /* ---------- small helpers ---------- */
 const store={get(k,d){try{const v=localStorage.getItem('schatzsuche.'+k);return v==null?d:v}catch(e){return d}},
@@ -25,14 +27,14 @@ en:{
  'ph.search':'Search your treasures … (Enter)',
  'r.word':'Whole word','t.word':'Turn the last search word into an exact whole word',
  'r.notes':'Notes only','t.notes':'Only project notes',
- 'r.journal':'Journal 30 days','t.journal':'Calendar notes of the last 30 days',
+ 'r.journal':'Journal DAYS days','t.journal':'Calendar notes of the last DAYS days',
  'r.notask':'No tasks','t.notask':'Only text lines, no tasks',
  'r.heading':'Under heading …','t.heading':'Then type the name of the heading',
  'r.archive':'Include archive','t.archive':'Also search archive, trash and templates',
  'r.tag':'TAG','t.tag':'Everything marked with your treasure tag (see settings)',
  'r.tagyear':'TAG this year','t.tagyear':'Your treasure tag since 1 January',
  'r.open':'Open tasks','t.open':'Open tasks and checklist items',
- 'r.done':'Done 30 days','t.done':'Completed tasks of the last 30 days',
+ 'r.done':'Done DAYS days','t.done':'Completed tasks of the last DAYS days',
  'r.newest':'Newest first','t.newest':'Sort by last change instead of number of hits',
  'r.rd':'Raindrop','t.rd':'Search your Raindrop.io bookmarks (full text with Raindrop Pro)',
  'r.fav':'♥ Favourites','t.fav':'Only Raindrop favourites',
@@ -49,7 +51,7 @@ en:{
  's.wait':'Waiting for NotePlan …','s.ready':'Ready. Type a search word and press Enter. ↑↓ to move, Enter to open.',
  's.bridge':'NotePlan did not answer. Close and reopen the sidebar view.',
  's.searching':'Searching …','s.enter':'Please type a search word.',
- 's.count':(n,more,ms)=>n+' result'+(n===1?'':'s')+(more?' – showing the first 60':'')+' · '+ms+' ms',
+ 's.count':(n,more,ms)=>n+' result'+(n===1?'':'s')+(more?' – showing the first '+SETTINGS.maxResults:'')+' · '+ms+' ms',
  's.onlycal':' · without a search word: calendar notes only',
  's.rdnotoken':' · Raindrop: no token','s.rdno':' · Raindrop: is:/heading:/folder: do not exist there',
  's.rdof':(a,b)=>' · Raindrop: '+a+' of '+b,'s.remself':n=>' · reminders filtered here (checked the newest '+n+' bookmarks)',
@@ -70,14 +72,14 @@ de:{
  'ph.search':'Schatz suchen … (Enter)',
  'r.word':'Ganzes Wort','t.word':'Letztes Suchwort als ganzes Wort',
  'r.notes':'Nur Notizen','t.notes':'Nur Projektnotizen',
- 'r.journal':'Tagebuch 30 Tage','t.journal':'Tagesnotizen der letzten 30 Tage',
+ 'r.journal':'Tagebuch DAYS Tage','t.journal':'Tagesnotizen der letzten DAYS Tage',
  'r.notask':'Ohne Aufgaben','t.notask':'Nur Textzeilen, keine Aufgaben',
  'r.heading':'Unter Überschrift …','t.heading':'Danach den Namen der Überschrift tippen',
  'r.archive':'Mit Archiv','t.archive':'Archiv, Papierkorb und Vorlagen einschließen',
  'r.tag':'TAG','t.tag':'Alles mit deinem Schatz-Tag (siehe Einstellungen)',
  'r.tagyear':'TAG dieses Jahr','t.tagyear':'Dein Schatz-Tag seit dem 1. Januar',
  'r.open':'Offene Aufgaben','t.open':'Offene Aufgaben und Checklisten',
- 'r.done':'Erledigt 30 Tage','t.done':'Erledigte Aufgaben, letzte 30 Tage',
+ 'r.done':'Erledigt DAYS Tage','t.done':'Erledigte Aufgaben, letzte DAYS Tage',
  'r.newest':'Neueste zuerst','t.newest':'Nach letzter Änderung statt nach Trefferzahl sortieren',
  'r.rd':'Raindrop','t.rd':'Lesezeichen in Raindrop.io durchsuchen (Volltext mit Raindrop Pro)',
  'r.fav':'♥ Favoriten','t.fav':'Nur Raindrop-Favoriten',
@@ -94,7 +96,7 @@ de:{
  's.wait':'Warte auf NotePlan …','s.ready':'Bereit. Suchwort eingeben und Enter drücken. ↑↓ wählen, Enter öffnen.',
  's.bridge':'NotePlan antwortet nicht. Ansicht schließen und neu öffnen.',
  's.searching':'Suche …','s.enter':'Bitte ein Suchwort eingeben.',
- 's.count':(n,more,ms)=>n+' Treffer'+(more?' – die ersten 60':'')+' · '+ms+' ms',
+ 's.count':(n,more,ms)=>n+' Treffer'+(more?' – die ersten '+SETTINGS.maxResults:'')+' · '+ms+' ms',
  's.onlycal':' · ohne Suchwort: nur Tagesnotizen',
  's.rdnotoken':' · Raindrop: kein Token','s.rdno':' · Raindrop: is:/heading:/folder: gibt es dort nicht',
  's.rdof':(a,b)=>' · Raindrop: '+a+' von '+b,'s.remself':n=>' · Wiedervorlage hier gefiltert (geprüft: '+n+' neueste Lesezeichen)',
@@ -121,8 +123,8 @@ function pickLang(setting){
 }
 function applyLang(){
   document.documentElement.lang=LANG;
-  document.querySelectorAll('[data-i18n]').forEach(e=>{e.textContent=T(e.dataset.i18n).replace('TAG',SETTINGS.treasureTag)});
-  document.querySelectorAll('[data-i18n-tip]').forEach(e=>{e.title=T(e.dataset.i18nTip)});
+  document.querySelectorAll('[data-i18n]').forEach(e=>{e.textContent=T(e.dataset.i18n).replace('TAG',SETTINGS.treasureTag).replace('DAYS',SETTINGS.recentDays)});
+  document.querySelectorAll('[data-i18n-tip]').forEach(e=>{e.title=T(e.dataset.i18nTip).replace('DAYS',SETTINGS.recentDays)});
   document.querySelectorAll('[data-i18n-ph]').forEach(e=>{e.placeholder=T(e.dataset.i18nPh)});
   q.setAttribute('aria-label',T('ph.search'));
   $('#syntax').innerHTML=T('syntax').map(([c,d])=>'<tr'+(c.startsWith('in:raindrop')?' class="rd-only"':'')+'><td>'+c.split(/\s{2,}/).map(x=>'<code>'+esc(x)+'</code>').join(' ')+'</td><td>'+esc(d)+'</td></tr>').join('');
@@ -254,7 +256,7 @@ async function noteInfo(filename,noteType){
 }
 async function scanCalendar(after,maxDays){
   const out=[],d=new Date();d.setHours(12,0,0,0);
-  const stop=after?new Date(after+'T12:00:00'):new Date(d.getTime()-30*864e5);
+  const stop=after?new Date(after+'T12:00:00'):new Date(d.getTime()-SETTINGS.recentDays*864e5);
   for(let i=0;i<maxDays&&d>=stop;i++,d.setDate(d.getDate()-1)){
     const ds=iso(d).replace(/-/g,'');
     try{const n=await DataStore.calendarNoteByDateString(ds);if(!n)continue;
@@ -348,7 +350,7 @@ async function search(){
       const types=npKinds.length?npKinds.map(k=>k==='Calendar'?'calendar':'notes'):['notes','calendar'];
       const res=(await DataStore.search(key,types,[],f.special?[]:['@Archive','@Trash','@Templates']))||[];
       for(const p of res)paras.push(await plainPara(p));
-    }else if(f.after||f.lines.size||f.heads.length){paras=await scanCalendar(f.after,f.after?400:30);note=T('s.onlycal')}
+    }else if(f.after||f.lines.size||f.heads.length){paras=await scanCalendar(f.after,f.after?SETTINGS.scanDays:SETTINGS.recentDays);note=T('s.onlycal')}
     else if(!f.kinds.has('Raindrop')){$('#status').textContent=T('s.enter');$('#results').innerHTML='';return}
   }catch(e){LOG('error',e);if(my===seq)$('#status').innerHTML='<span class="err">✗ '+esc(e.message||e)+'</span>';return}
   if(my!==seq)return;
@@ -370,8 +372,8 @@ async function search(){
   if(f.after)list=list.filter(g=>g.changed&&g.changed>=f.after);
   if(list.length&&list.every(g=>g._ord!=null))list.sort((a,b)=>a._ord-b._ord);
   else list.sort(sortDate?(a,b)=>String(b.changed).localeCompare(String(a.changed)):(a,b)=>b.lines.length-a.lines.length||String(b.changed).localeCompare(String(a.changed)));
-  const shown=list.slice(0,60);
-  $('#status').textContent=T('s.count',list.length,list.length>60,Date.now()-t0)+note+extra;
+  const shown=list.slice(0,SETTINGS.maxResults);
+  $('#status').textContent=T('s.count',list.length,list.length>SETTINGS.maxResults,Date.now()-t0)+note+extra;
   render(shown,R,v);
 }
 function render(shown,R,v){
@@ -516,6 +518,16 @@ async function kOpen(){
   kTarget();$('#kdlg').hidden=false;$('#ktitle').focus();
 }
 function kTarget(){$('#knew').hidden=document.querySelector('input[name=kziel]:checked').value!=='new'}
+/* filename of a project note with this title in this folder, or null */
+async function findNote(title,folder){
+  try{
+    const ns=(await DataStore.projectNoteByTitle(title,true,false))||[];
+    for(const n of ns){const fn=await get(n,'filename');if(!fn)continue;
+      const dir=fn.includes('/')?fn.slice(0,fn.lastIndexOf('/')):'';
+      if(dir===(folder||''))return fn}
+  }catch(e){LOG('findNote',e.message)}
+  return null;
+}
 async function kSave(){
   const t=document.querySelector('input[name=kziel]:checked').value,title=$('#ktitle').value.trim()||(T('k.deftitle')+' '+today()),body=$('#kmd').value.trim();
   $('#kgo').disabled=true;$('#kmsg').textContent=T('k.saving');
@@ -527,7 +539,8 @@ async function kSave(){
     }else{
       const folder=$('#kfolder').value;store.set('kfolder',folder);
       let fn=null;
-      try{fn=await DataStore.newNoteWithContent('# '+title+'\n\n'+body+'\n',folder||'/')}catch(e){LOG('newNote',e.message)}
+      try{fn=await DataStore.newNoteWithContent('# '+title+'\n\n'+body+'\n',folder||'/')}
+      catch(e){LOG('newNote',e.message);fn=await findNote(title,folder)} /* the note may exist despite the error */
       if(fn)await NotePlan.openURL('noteplan://x-callback-url/openNote?filename='+encodeURIComponent(fn));
       else await NotePlan.openURL('noteplan://x-callback-url/addNote?openNote=yes&noteTitle='+encodeURIComponent(title)+(folder?'&folder='+encodeURIComponent(folder):'')+'&noteText='+encodeURIComponent(body+'\n'));
       $('#kmsg').innerHTML='<span class="okc">'+esc(T('k.oknew',title))+'</span>';
@@ -546,9 +559,10 @@ $('#krefresh').onclick=()=>{$('#kmd').value=kMarkdown()};
 function setTag(tag){
   tag=String(tag||'#schatz').trim();if(!/^[#@]/.test(tag))tag='#'+tag;
   SETTINGS.treasureTag=tag;
-  document.querySelectorAll('#recipes [data-add*="@TAG"],#recipes [data-tagtpl]').forEach(b=>{
-    if(!b.dataset.tagtpl)b.dataset.tagtpl=b.dataset.add;
-    b.dataset.add=b.dataset.tagtpl.replace('@TAG',tag);
+  /* quick-search buttons: @TAG = treasure tag, @DAYS = number of recent days */
+  document.querySelectorAll('#recipes [data-add*="@TAG"],#recipes [data-add*="@DAYS"],#recipes [data-tpl]').forEach(b=>{
+    if(!b.dataset.tpl)b.dataset.tpl=b.dataset.add;
+    b.dataset.add=b.dataset.tpl.replace('@TAG',tag).replace('@DAYS',SETTINGS.recentDays);
   });
 }
 /* Settings: DataStore.settings first. In the web view it can come back empty,
@@ -557,30 +571,53 @@ function setTag(tag){
 async function readSettings(){
   let st={};
   try{const s=await DataStore.settings;if(s&&typeof s==='object')st={...s}}catch(e){LOG('settings',e.message)}
-  if(!st.raindropToken&&!st.treasureTag&&!st.language){
+  if(!st.raindropToken&&!st.treasureTag&&!st.language&&st.maxResults==null){
     try{const j=await DataStore.loadJSON('settings.json');if(j&&typeof j==='object')st={...j,...st}}catch(e){LOG('loadJSON',e.message)}
   }
   try{LOG('settings keys: '+Object.keys(st).join(', '))}catch(e){}
   return st;
 }
+/* read the settings and apply them to the view; returns true if something changed */
+let settingsKey='';
+async function applySettings(){
+  const st=await readSettings();
+  SETTINGS.language=st.language||'auto';
+  SETTINGS.treasureTag=st.treasureTag||'#schatz';
+  SETTINGS.raindropToken=st.raindropToken||'';
+  SETTINGS.maxResults=num(st.maxResults,60,10,500);
+  SETTINGS.recentDays=num(st.recentDays,30,1,365);
+  SETTINGS.scanDays=num(st.scanDays,400,30,3650);
+  const k=JSON.stringify(SETTINGS);if(k===settingsKey)return false;
+  const rdChanged=!settingsKey||JSON.parse(settingsKey).raindropToken!==SETTINGS.raindropToken;
+  settingsKey=k;
+  LANG=pickLang(SETTINGS.language);store.set('lang',LANG);
+  setTag(SETTINGS.treasureTag);applyLang();recipeState();viewState();
+  if(rdChanged)rdInit();
+  return true;
+}
+/* NotePlan calls onSettingsUpdated in script.js, which calls this. The view also
+   checks again when it comes back into view, in case that call does not arrive. */
+let reapplying=false;
+async function reapplySettings(){
+  if(!ready||reapplying)return;reapplying=true;
+  try{if(await applySettings()){$('#status').textContent=T('s.ready');if(q.value.trim())search()}}
+  catch(e){LOG('reapply',e.message)}
+  reapplying=false;
+}
+window.schatzsucheSettingsUpdated=reapplySettings;
 async function init(){
   if(ready)return;
   if(typeof DataStore==='undefined')return;
   ready=true;
-  const st=await readSettings();
-  if(st.language)SETTINGS.language=st.language;
-  if(st.treasureTag)SETTINGS.treasureTag=st.treasureTag;
-  SETTINGS.raindropToken=st.raindropToken||'';
-  LANG=pickLang(SETTINGS.language);store.set('lang',LANG);
-  setTag(SETTINGS.treasureTag);applyLang();applyTheme();
+  await applySettings();applyTheme();
   $('#status').textContent=T('s.ready');
-  recipeState();viewState();q.focus();
-  rdInit();
+  q.focus();
 }
 /* first paint with the last known language, before NotePlan answers */
 LANG=store.get('lang',pickLang('auto'));setTag(SETTINGS.treasureTag);applyLang();viewState();
 $('#status').textContent=T('s.wait');
 window.addEventListener('notePlanBridgeReady',init,{once:true});
-window.addEventListener('onViewDidAppear',()=>q.focus());
+window.addEventListener('onViewDidAppear',()=>{q.focus();reapplySettings()});
+window.addEventListener('focus',reapplySettings);
 setTimeout(init,800);
 setTimeout(()=>{if(!ready)$('#status').innerHTML='<span class="err">'+esc(T('s.bridge'))+'</span>'},4000);

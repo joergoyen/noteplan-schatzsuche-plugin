@@ -52,13 +52,18 @@ NotePlan › **Settings › Plugins › Schatzsuche** (Zahnrad):
 
 - **Sprache**: auto, English oder Deutsch.
 - **Schatz-Tag**: der Tag, mit dem du Schätze markierst, z. B. `#schatz`. Zwei Schnellsuchen nutzen ihn.
+- **Angezeigte Treffer**: wie viele Notizen die Liste höchstens zeigt (Standard 60).
+- **Letzte Tage**: Tage für die Knöpfe *Tagebuch* und *Erledigt* (Standard 30).
+- **Kalender-Rückblick**: bei `seit:` ohne Suchwort: wie viele Kalendertage höchstens gelesen werden (Standard 400).
 - **Raindrop-Token**: optional, siehe unten.
+
+Eine offene Schatzsuche übernimmt geänderte Einstellungen direkt nach dem Speichern.
 
 ## Optional: Raindrop.io
 
 1. In Raindrop.io unter **Settings › Integrations** eine App anlegen und ihren **Test-Token** kopieren.
 2. In der Einstellung **Raindrop token** einfügen und **Save** klicken.
-3. Den Settings-Dialog schließen und die Schatzsuche mit ↻ (oben rechts) neu laden. Die Ansicht liest die Einstellungen nur beim Öffnen.
+3. Den Settings-Dialog schließen. Erscheinen die Raindrop-Knöpfe nicht, die Schatzsuche mit ↻ (oben rechts) neu laden.
 4. Die Raindrop-Knöpfe erscheinen. Suche mit `in:raindrop`, dazu Raindrop-Operatoren wie `link:beispiel.de`, `type:article`, `important:true`.
 
 Der Token wird nur gelesen, nie angezeigt oder protokolliert. Die Volltextsuche braucht Raindrop Pro.

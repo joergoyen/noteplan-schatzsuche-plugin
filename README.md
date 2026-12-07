@@ -54,13 +54,18 @@ NotePlan › **Settings › Plugins › Schatzsuche** (gear):
 
 - **Language**: auto, English or Deutsch.
 - **Treasure tag**: the tag you use to mark treasures, e.g. `#treasure`. Two quick-search buttons use it.
+- **Results shown**: how many notes the list shows at most (default 60).
+- **Recent days**: days for the buttons *Journal* and *Done* (default 30).
+- **Calendar look-back**: with `since:` and no search word, how many calendar days are read at most (default 400).
 - **Raindrop token**: optional, see below.
+
+An open Schatzsuche picks up changed settings right after you save them.
 
 ## Optional: Raindrop.io
 
 1. In Raindrop.io go to **Settings › Integrations**, create an app and copy its **test token**.
 2. Paste it into the plugin setting **Raindrop token** and click **Save**.
-3. Close the settings dialog, then reload Schatzsuche with ↻ (top right). The view reads the settings only when it opens.
+3. Close the settings dialog. If the Raindrop buttons do not appear, reload Schatzsuche with ↻ (top right).
 4. The Raindrop buttons appear. Use `in:raindrop`, plus Raindrop operators such as `link:example.com`, `type:article`, `important:true`.
 
 The token is only read, never shown or logged. Full-text search needs Raindrop Pro.

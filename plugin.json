@@ -4,7 +4,7 @@
   "plugin.name": "🪎 Schatzsuche",
   "plugin.description": "A treasure hunt for your notes: instant search in the sidebar, quick-search buttons, filters by date, heading, folder and task state, a collecting box (Schatzkiste) to save picked results as Markdown, and optional Raindrop.io bookmarks. English and German.",
   "plugin.author": "Jörg Oyen",
-  "plugin.version": "1.0.1",
+  "plugin.version": "1.0.2",
   "plugin.url": "https://github.com/joergoyen/noteplan-schatzsuche-plugin",
   "plugin.icon": "treasure-chest",
   "plugin.iconColor": "orange-500",
@@ -46,6 +46,34 @@
       "description": "The tag you use to mark treasures, used by two quick-search buttons. / Der Tag, mit dem du Schätze markierst; für zwei Schnellsuchen.",
       "type": "string",
       "default": "#schatz",
+      "required": false
+    },
+    {
+      "type": "heading",
+      "title": "Search / Suche"
+    },
+    {
+      "key": "maxResults",
+      "title": "Results shown / Angezeigte Treffer",
+      "description": "How many notes the list shows at most (10–500). / Wie viele Notizen die Liste höchstens zeigt (10–500).",
+      "type": "number",
+      "default": 60,
+      "required": false
+    },
+    {
+      "key": "recentDays",
+      "title": "Recent days / Letzte Tage",
+      "description": "Days for the buttons Journal and Done, and for line filters without a date (1–365). / Tage für die Knöpfe Tagebuch und Erledigt sowie für Zeilenfilter ohne Datum (1–365).",
+      "type": "number",
+      "default": 30,
+      "required": false
+    },
+    {
+      "key": "scanDays",
+      "title": "Calendar look-back / Kalender-Rückblick",
+      "description": "With since: and no search word, how many calendar days are read at most (30–3650). / Bei seit: ohne Suchwort: wie viele Kalendertage höchstens gelesen werden (30–3650).",
+      "type": "number",
+      "default": 400,
       "required": false
     },
     {
