@@ -77,6 +77,22 @@
       "required": false
     },
     {
+      "key": "showTitles",
+      "title": "Matching titles / Passende Titel",
+      "description": "While you type, show note titles that match above the results (like ⌘J). / Beim Tippen passende Notiztitel über den Treffern zeigen (wie ⌘J).",
+      "type": "bool",
+      "default": true,
+      "required": false
+    },
+    {
+      "key": "maxTitles",
+      "title": "Titles shown / Angezeigte Titel",
+      "description": "How many matching titles appear at most (3–30). / Wie viele passende Titel höchstens erscheinen (3–30).",
+      "type": "number",
+      "default": 8,
+      "required": false
+    },
+    {
       "type": "heading",
       "title": "Raindrop.io (optional)"
     },

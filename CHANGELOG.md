@@ -2,7 +2,8 @@
 
 ## 1.0.2 – 2026-12-07
 
-- Matching titles: while you type, note titles that match appear at once above the results (like NotePlan's ⌘J; letters in order also count). Titles are loaded once and refreshed every few minutes.
+- Matching titles: while you type, note titles that match appear at once above the results (like NotePlan's ⌘J; letters in order also count). Titles are loaded once and refreshed every few minutes. Settings: on/off and how many (default 8).
+- Results and matching titles share one narrower column (32em) for easier reading.
 - Faster search: titles and dates come from that title list instead of one request per note; result lines are read in parallel.
 - Live search: results appear while you type (after a short pause, from 3 letters or a complete filter). Enter still works.
 - Changed settings (language, treasure tag, Raindrop token) take effect in an open view right after saving – no reload needed.

@@ -58,6 +58,7 @@ NotePlan › **Settings › Plugins › Schatzsuche** (gear):
 - **Results shown**: how many notes the list shows at most (default 60).
 - **Recent days**: days for the buttons *Journal* and *Done* (default 30).
 - **Calendar look-back**: with `since:` and no search word, how many calendar days are read at most (default 400).
+- **Matching titles**: show matching note titles while you type (on by default), and how many (default 8).
 - **Raindrop token**: optional, see below.
 
 An open Schatzsuche picks up changed settings right after you save them.

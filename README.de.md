@@ -56,6 +56,7 @@ NotePlan › **Settings › Plugins › Schatzsuche** (Zahnrad):
 - **Angezeigte Treffer**: wie viele Notizen die Liste höchstens zeigt (Standard 60).
 - **Letzte Tage**: Tage für die Knöpfe *Tagebuch* und *Erledigt* (Standard 30).
 - **Kalender-Rückblick**: bei `seit:` ohne Suchwort: wie viele Kalendertage höchstens gelesen werden (Standard 400).
+- **Passende Titel**: passende Notiztitel beim Tippen zeigen (Vorgabe: an) und wie viele (Vorgabe 8).
 - **Raindrop-Token**: optional, siehe unten.
 
 Eine offene Schatzsuche übernimmt geänderte Einstellungen direkt nach dem Speichern.

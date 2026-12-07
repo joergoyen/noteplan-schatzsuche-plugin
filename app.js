@@ -5,7 +5,7 @@
 const $=s=>document.querySelector(s);
 const q=$('#q');
 let ready=false,sortDate=false,seq=0,lastQuery='',sel=-1;
-const SETTINGS={language:'auto',treasureTag:'#schatz',raindropToken:'',maxResults:60,recentDays:30,scanDays:400};
+const SETTINGS={language:'auto',treasureTag:'#schatz',raindropToken:'',maxResults:60,recentDays:30,scanDays:400,showTitles:true,maxTitles:8};
 /* number setting: whole number within [min,max], else the default */
 const num=(v,d,min,max)=>{const n=parseInt(String(v??'').trim(),10);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
 
@@ -294,7 +294,7 @@ function renderTitles(){
   const box=$('#titles');
   const text=fold(titleText(q.value.trim())).trim();
   const words=text.split(/\s+/).filter(Boolean),joined=words.join('');
-  if(!TITLES.length||joined.length<2){box.hidden=true;box.innerHTML='';box._data=[];return}
+  if(!SETTINGS.showTitles||!TITLES.length||joined.length<2){box.hidden=true;box.innerHTML='';box._data=[];return}
   const f=parse(q.value);
   const hits=[];
   for(const r of TITLES){
@@ -302,7 +302,7 @@ function renderTitles(){
     const m=titleScore(r,words,joined);if(m)hits.push({r,...m});
   }
   hits.sort((a,b)=>b.score-a.score);
-  const top=hits.slice(0,8);
+  const top=hits.slice(0,SETTINGS.maxTitles);
   if(!top.length){box.hidden=true;box.innerHTML='';box._data=[];return}
   box._data=top.map(h=>({filename:h.r.filename,noteType:'Notes',title:h.r.title}));
   box.innerHTML='<div class="th">'+esc(T('ti.head'))+'</div>'+top.map((h,i)=>{
@@ -679,6 +679,8 @@ async function applySettings(){
   SETTINGS.maxResults=num(st.maxResults,60,10,500);
   SETTINGS.recentDays=num(st.recentDays,30,1,365);
   SETTINGS.scanDays=num(st.scanDays,400,30,3650);
+  SETTINGS.showTitles=st.showTitles!==false&&st.showTitles!=='false';
+  SETTINGS.maxTitles=num(st.maxTitles,8,3,30);
   const k=JSON.stringify(SETTINGS);if(k===settingsKey)return false;
   const rdChanged=!settingsKey||JSON.parse(settingsKey).raindropToken!==SETTINGS.raindropToken;
   settingsKey=k;
@@ -692,7 +694,7 @@ async function applySettings(){
 let reapplying=false;
 async function reapplySettings(){
   if(!ready||reapplying)return;reapplying=true;
-  try{if(await applySettings()){$('#status').textContent=T('s.ready');if(q.value.trim())search()}}
+  try{if(await applySettings()){$('#status').textContent=T('s.ready');renderTitles();if(q.value.trim())search()}}
   catch(e){LOG('reapply',e.message)}
   reapplying=false;
 }
