@@ -250,9 +250,17 @@ const noteCache=new Map();
 
 /* ---------- title index (like NotePlan's ⌘J): all project note titles in memory ---------- */
 const TITLE_MAP=new Map();let TITLES=[],titlesAt=0,titlesLoading=null;
+const titleRow=(filename,title,changed)=>({filename,title,changed,chars:[...title].map(c=>fold(c).charAt(0)||c)});
+function setTitles(rows){TITLES=rows;TITLE_MAP.clear();for(const r of rows)TITLE_MAP.set(r.filename,r);noteCache.clear()}
+/* titles from the last start: available at once, refreshed in the background */
+function cachedTitles(){
+  try{const arr=JSON.parse(store.get('titles','[]'));
+    if(Array.isArray(arr)&&arr.length){setTitles(arr.filter(x=>x&&x[0]&&!isSpecial(x[0])).map(([f,t,c])=>titleRow(f,String(t),c||null)));LOG('titles from cache',TITLES.length)}}
+  catch(e){LOG('titles cache',e.message)}
+}
 function loadTitles(force){
   if(titlesLoading)return titlesLoading;
-  if(!force&&titlesAt&&Date.now()-titlesAt<5*60e3)return Promise.resolve();
+  if(!force&&titlesAt&&Date.now()-titlesAt<30*60e3)return Promise.resolve();
   titlesLoading=(async()=>{
     const t0=Date.now();
     try{
@@ -260,26 +268,18 @@ function loadTitles(force){
         if(!filename||isSpecial(filename))return null;
         const tt=String(title||filename.split('/').pop().replace(/\.\w+$/,''));
         let changed=null;try{if(cd)changed=iso(new Date(cd))}catch(e){}
-        return {filename,title:tt,changed,chars:[...tt].map(c=>fold(c).charAt(0)||c)};
+        return titleRow(filename,tt,changed);
       };
-      let rows=null,via='script';
-      /* fast path: script.js reads all titles inside NotePlan and sends one JSON list */
-      try{
-        const s=await DataStore.invokePluginCommandByName('schatzsucheTitles','joergoyen.Schatzsuche',[]);
-        const arr=typeof s==='string'?JSON.parse(s):s;
-        if(Array.isArray(arr)&&arr.length)rows=arr.map(([f,t,d])=>mk(f,t,d||null));
-      }catch(e){LOG('titles via script',e.message)}
-      /* fallback: ask the bridge note by note (slower) */
-      if(!rows){via='bridge';
-        const ns=(await get(DataStore,'projectNotes'))||[];
-        rows=await Promise.all(ns.map(async n=>{
-          const [filename,title,cd]=await Promise.all([get(n,'filename'),get(n,'title'),get(n,'changedDate')]);
-          return mk(filename,title,cd);
-        }));
-      }
-      TITLES=rows.filter(Boolean);TITLE_MAP.clear();for(const r of TITLES)TITLE_MAP.set(r.filename,r);
-      noteCache.clear();titlesAt=Date.now();
-      LOG('titles',TITLES.length,'in',Date.now()-t0,'ms via',via);
+      /* the bridge answers note by note – slow for thousands of notes, so it runs in the background
+         and the result is kept in the view's storage for the next start */
+      const ns=(await get(DataStore,'projectNotes'))||[];
+      const rows=await Promise.all(ns.map(async n=>{
+        const [filename,title,cd]=await Promise.all([get(n,'filename'),get(n,'title'),get(n,'changedDate')]);
+        return mk(filename,title,cd);
+      }));
+      setTitles(rows.filter(Boolean));titlesAt=Date.now();
+      try{store.set('titles',JSON.stringify(TITLES.map(r=>[r.filename,r.title,r.changed])))}catch(e){LOG('titles cache',e.message)}
+      LOG('titles',TITLES.length,'in',Date.now()-t0,'ms');
     }catch(e){LOG('titles',e.message)}
     titlesLoading=null;
   })();
@@ -688,7 +688,8 @@ async function applySettings(){
   let st=await readSettings();
   if(!Object.keys(st).length){
     if(settingsKey)return false;                       /* empty answer: keep the last known settings */
-    await new Promise(r=>setTimeout(r,600));st=await readSettings(); /* first start: try once more */
+    /* first start: NotePlan may not have the settings ready yet – try a few more times */
+    for(const ms of [600,1500,3000]){await new Promise(r=>setTimeout(r,ms));st=await readSettings();if(Object.keys(st).length)break}
   }
   SETTINGS.language=st.language||'auto';
   SETTINGS.treasureTag=st.treasureTag||'#schatz';
@@ -720,9 +721,11 @@ async function init(){
   if(ready)return;
   if(typeof DataStore==='undefined')return;
   ready=true;
+  cachedTitles();renderTitles();          /* titles from the last start, before the settings arrive */
   await applySettings();applyTheme();
   $('#status').textContent=T('s.ready');
   q.focus();
+  renderTitles();
   loadTitles().then(renderTitles);
 }
 /* first paint with the last known language, before NotePlan answers */

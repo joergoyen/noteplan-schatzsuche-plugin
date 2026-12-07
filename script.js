@@ -21,16 +21,3 @@ globalThis.onSettingsUpdated = async function() {
   }
 }
 
-// Hidden command, called by the view (DataStore.invokePluginCommandByName).
-// Reads all project note titles here inside NotePlan and returns them as one JSON list:
-// [[filename, title, changed (ms)], …] – much faster than one bridge request per note.
-globalThis.schatzsucheTitles = function() {
-  const out = []
-  for (const n of DataStore.projectNotes || []) {
-    const f = n.filename
-    if (!f || /^@(Archive|Trash|Templates)/.test(f)) continue
-    const d = n.changedDate
-    out.push([f, n.title || '', d ? new Date(d).getTime() : 0])
-  }
-  return JSON.stringify(out)
-}
