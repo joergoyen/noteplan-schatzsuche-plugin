@@ -7,6 +7,7 @@ Eine Suchansicht für die Seitenleiste von [NotePlan](https://noteplan.co). Such
 ## Funktionen
 
 - **Treffer sofort in der Seitenleiste**: jede passende Zeile mit ihrer Überschrift, nach Notizen gruppiert.
+- **Passende Titel sofort**: Beim Tippen erscheinen passende Notiztitel über den Treffern, wie bei NotePlans ⌘J.
 - **Öffnen mit einem Klick**: ⌥-Klick öffnet die Notiz in der geteilten Ansicht und nutzt sie wieder, ⌘-Klick öffnet ein neues Fenster. Oder mit ↑↓ und Enter.
 - **Schnellsuchen als Knöpfe**: ganzes Wort, nur Notizen, Tagebuch 30 Tage, ohne Aufgaben, unter Überschrift, offene Aufgaben, erledigt in 30 Tagen, neueste zuerst, dein Schatz-Tag.
 - **Filter** nach Datum, Überschrift, Ordner und Zeilenart (siehe Suchsyntax).

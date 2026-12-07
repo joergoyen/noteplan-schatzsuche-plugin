@@ -2,6 +2,8 @@
 
 ## 1.0.2 – 2026-12-07
 
+- Matching titles: while you type, note titles that match appear at once above the results (like NotePlan's ⌘J; letters in order also count). Titles are loaded once and refreshed every few minutes.
+- Faster search: titles and dates come from that title list instead of one request per note; result lines are read in parallel.
 - Live search: results appear while you type (after a short pause, from 3 letters or a complete filter). Enter still works.
 - Changed settings (language, treasure tag, Raindrop token) take effect in an open view right after saving – no reload needed.
 - New settings: results shown (default 60), recent days for *Journal* and *Done* (default 30), calendar look-back (default 400).

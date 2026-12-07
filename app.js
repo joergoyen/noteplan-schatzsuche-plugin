@@ -48,7 +48,8 @@ en:{
  'k.count':n=>n===1?'1 treasure in the box':n+' treasures in the box',
  'k.saving':'Saving …','k.okclip':'✓ copied to the clipboard','k.oktoday':"✓ appended to today's note",'k.oknew':t=>'✓ new note «'+t+'» created',
  'k.pick':'Put into the treasure box (Schatzkiste)',
- 's.wait':'Waiting for NotePlan …','s.ready':'Ready. Type a search word and press Enter. ↑↓ to move, Enter to open.',
+ 's.wait':'Waiting for NotePlan …','s.ready':'Ready. Type a search word – results appear as you type. ↑↓ to move, Enter to open.',
+ 'ti.head':'Matching titles','ti.tip':'Open · ⌥ split view · ⌘ new window',
  's.bridge':'NotePlan did not answer. Close and reopen the sidebar view.',
  's.searching':'Searching …','s.enter':'Please type a search word.',
  's.count':(n,more,ms)=>n+' result'+(n===1?'':'s')+(more?' – showing the first '+SETTINGS.maxResults:'')+' · '+ms+' ms',
@@ -93,7 +94,8 @@ de:{
  'k.count':n=>n===1?'1 Schatz in der Kiste':n+' Schätze in der Kiste',
  'k.saving':'Speichere …','k.okclip':'✓ in der Zwischenablage','k.oktoday':'✓ an die heutige Tagesnotiz angehängt','k.oknew':t=>'✓ neue Notiz «'+t+'» angelegt',
  'k.pick':'In die Schatzkiste legen',
- 's.wait':'Warte auf NotePlan …','s.ready':'Bereit. Suchwort eingeben und Enter drücken. ↑↓ wählen, Enter öffnen.',
+ 's.wait':'Warte auf NotePlan …','s.ready':'Bereit. Suchwort tippen – Treffer erscheinen beim Tippen. ↑↓ wählen, Enter öffnen.',
+ 'ti.head':'Passende Titel','ti.tip':'Öffnen · ⌥ Split View · ⌘ neues Fenster',
  's.bridge':'NotePlan antwortet nicht. Ansicht schließen und neu öffnen.',
  's.searching':'Suche …','s.enter':'Bitte ein Suchwort eingeben.',
  's.count':(n,more,ms)=>n+' Treffer'+(more?' – die ersten '+SETTINGS.maxResults:'')+' · '+ms+' ms',
@@ -236,16 +238,87 @@ function hl(text,R){
 const calDate=fn=>{const m=String(fn).match(/(\d{4})(\d{2})(\d{2})/);return m?`${m[1]}-${m[2]}-${m[3]}`:null};
 const isSpecial=fn=>/^@(Archive|Trash|Templates)/.test(String(fn));
 async function plainPara(p,note){
-  const o={content:await get(p,'content'),type:await get(p,'type'),heading:await get(p,'heading'),
-    lineIndex:await get(p,'lineIndex'),filename:await get(p,'filename'),noteType:await get(p,'noteType')};
+  const [content,type,heading,lineIndex,filename,noteType]=await Promise.all(
+    ['content','type','heading','lineIndex','filename','noteType'].map(k=>get(p,k)));
+  const o={content,type,heading,lineIndex,filename,noteType};
   if(o.content==null)o.content='';
   if(note){o.filename=o.filename||note.filename;o.noteType=o.noteType||note.noteType}
   if(!o.heading)o.heading='';
   return o;
 }
 const noteCache=new Map();
+
+/* ---------- title index (like NotePlan's ⌘J): all project note titles in memory ---------- */
+const TITLE_MAP=new Map();let TITLES=[],titlesAt=0,titlesLoading=null;
+function loadTitles(force){
+  if(titlesLoading)return titlesLoading;
+  if(!force&&titlesAt&&Date.now()-titlesAt<5*60e3)return Promise.resolve();
+  titlesLoading=(async()=>{
+    const t0=Date.now();
+    try{
+      const ns=(await get(DataStore,'projectNotes'))||[];
+      const rows=await Promise.all(ns.map(async n=>{
+        const [filename,title,cd]=await Promise.all([get(n,'filename'),get(n,'title'),get(n,'changedDate')]);
+        if(!filename||isSpecial(filename))return null;
+        const tt=String(title||filename.split('/').pop().replace(/\.\w+$/,''));
+        let changed=null;try{if(cd)changed=iso(new Date(cd))}catch(e){}
+        return {filename,title:tt,changed,chars:[...tt].map(c=>fold(c).charAt(0)||c)};
+      }));
+      TITLES=rows.filter(Boolean);TITLE_MAP.clear();for(const r of TITLES)TITLE_MAP.set(r.filename,r);
+      noteCache.clear();titlesAt=Date.now();
+      LOG('titles',TITLES.length,'in',Date.now()-t0,'ms');
+    }catch(e){LOG('titles',e.message)}
+    titlesLoading=null;
+  })();
+  return titlesLoading;
+}
+/* score a title: all words as substrings (best), else letters in order (fuzzy) */
+function titleScore(r,words,joined){
+  const s=r.chars.join(''),idx=new Set();
+  let ok=true,score=100;
+  for(const w of words){const i=s.indexOf(w);if(i<0){ok=false;break}
+    if(i>0&&/[\p{L}\p{N}]/u.test(s[i-1]))score-=5;for(let k=i;k<i+w.length;k++)idx.add(k)}
+  if(ok){if(s.startsWith(words[0]))score+=10;return{score:score-s.length/100,idx}}
+  if(joined.length<3)return null;
+  idx.clear();let j=0,first=-1,last=-1;
+  for(let i=0;i<s.length&&j<joined.length;i++)if(s[i]===joined[j]){idx.add(i);if(first<0)first=i;last=i;j++}
+  if(j<joined.length)return null;
+  return{score:50-(last-first)/10-s.length/100,idx};
+}
+function titleText(v){
+  const f=parse(v);
+  if(f.kinds.size||f.lines.size||f.heads.length||f.after||f.tags.length||f.rdOps.length)return '';
+  return f.terms.map(t=>t.text.replace(/[*?]/g,'')).join(' ');
+}
+function renderTitles(){
+  const box=$('#titles');
+  const text=fold(titleText(q.value.trim())).trim();
+  const words=text.split(/\s+/).filter(Boolean),joined=words.join('');
+  if(!TITLES.length||joined.length<2){box.hidden=true;box.innerHTML='';box._data=[];return}
+  const f=parse(q.value);
+  const hits=[];
+  for(const r of TITLES){
+    if(f.folders.length&&!f.folders.some(x=>fold(r.filename).includes(x)))continue;
+    const m=titleScore(r,words,joined);if(m)hits.push({r,...m});
+  }
+  hits.sort((a,b)=>b.score-a.score);
+  const top=hits.slice(0,8);
+  if(!top.length){box.hidden=true;box.innerHTML='';box._data=[];return}
+  box._data=top.map(h=>({filename:h.r.filename,noteType:'Notes',title:h.r.title}));
+  box.innerHTML='<div class="th">'+esc(T('ti.head'))+'</div>'+top.map((h,i)=>{
+    const t=[...h.r.title].map((c,k)=>h.idx.has(k)?'<b>'+esc(c)+'</b>':esc(c)).join('').replace(/<\/b><b>/g,'');
+    const dir=h.r.filename.split('/').slice(0,-1).join('/');
+    return `<a href="#" class="ti" data-i="${i}" title="${esc(T('ti.tip'))}"><span class="tt">${t}</span>${dir?`<span class="td">${esc(dir)}</span>`:''}</a>`}).join('');
+  box.hidden=false;
+}
+$('#titles').addEventListener('click',e=>{
+  const a=e.target.closest('a.ti');if(!a)return;e.preventDefault();
+  const g=$('#titles')._data[+a.dataset.i];if(g)openHit(g,{alt:e.altKey,meta:e.metaKey});
+});
 async function noteInfo(filename,noteType){
   const key=noteType+'|'+filename;if(noteCache.has(key))return noteCache.get(key);
+  const known=TITLE_MAP.get(filename);
+  if(noteType!=='Calendar'&&known){const info={title:known.title,changed:known.changed};noteCache.set(key,info);return info}
   const info={title:filename,changed:null};
   try{
     if(noteType==='Calendar'){info.title=calDate(filename)||filename;info.changed=calDate(filename)}
@@ -348,8 +421,11 @@ async function search(){
     if(!wantNP){/* Raindrop only */}
     else if(key){
       const types=npKinds.length?npKinds.map(k=>k==='Calendar'?'calendar':'notes'):['notes','calendar'];
+      const ts=Date.now();
       const res=(await DataStore.search(key,types,[],f.special?[]:['@Archive','@Trash','@Templates']))||[];
-      for(const p of res)paras.push(await plainPara(p));
+      const tp=Date.now();
+      paras=await Promise.all(res.map(p=>plainPara(p)));
+      LOG('timing search',tp-ts,'ms · lines',res.length,'→',Date.now()-tp,'ms');
     }else if(f.after||f.lines.size||f.heads.length){paras=await scanCalendar(f.after,f.after?SETTINGS.scanDays:SETTINGS.recentDays);note=T('s.onlycal')}
     else if(!f.kinds.has('Raindrop')){$('#status').textContent=T('s.enter');$('#results').innerHTML='';return}
   }catch(e){LOG('error',e);if(my===seq)$('#status').innerHTML='<span class="err">✗ '+esc(e.message||e)+'</span>';return}
@@ -366,7 +442,9 @@ async function search(){
     const g=groups.get(k);if(!g.seen.has(p.lineIndex)){g.seen.add(p.lineIndex);g.lines.push(p)}
   }
   let list=[...groups.values()];
-  for(const g of list){const i=await noteInfo(g.filename,g.noteType);g.title=i.title;g.changed=i.changed}
+  const ti=Date.now();
+  await Promise.all(list.map(async g=>{const i=await noteInfo(g.filename,g.noteType);g.title=i.title;g.changed=i.changed}));
+  LOG('timing notes',list.length,'→',Date.now()-ti,'ms');
   list=list.concat(rdGroups);
   if(my!==seq)return;
   if(f.after)list=list.filter(g=>g.changed&&g.changed>=f.after);
@@ -434,7 +512,7 @@ q.addEventListener('keydown',e=>{
     if(sel>=0&&g&&q.value.trim()===lastQuery)openHit(g,{alt:e.altKey,meta:e.metaKey});
     else{clearTimeout(liveTimer);search()}
     return}
-  if(e.key==='Escape'){q.value='';recipeState();search()}
+  if(e.key==='Escape'){q.value='';recipeState();renderTitles();search()}
 });
 document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='f'){e.preventDefault();q.focus();q.select()}
@@ -480,7 +558,7 @@ function liveSearch(){
   if(text.length<3&&!op)return;                              /* wait for 3 letters or a complete filter */
   liveTimer=setTimeout(search,/(^|\s)in:(raindrop|rd)\b/i.test(v)?800:400); /* Raindrop: fewer API calls */
 }
-q.addEventListener('input',()=>{recipeState();liveSearch()});
+q.addEventListener('input',()=>{recipeState();renderTitles();liveSearch()});
 function viewState(){
   document.querySelectorAll('#view [data-text]').forEach(b=>b.classList.toggle('on',b.dataset.text===VIEW.text));
   $('#view [data-img]').classList.toggle('on',VIEW.img);
@@ -626,12 +704,13 @@ async function init(){
   await applySettings();applyTheme();
   $('#status').textContent=T('s.ready');
   q.focus();
+  loadTitles().then(renderTitles);
 }
 /* first paint with the last known language, before NotePlan answers */
 LANG=store.get('lang',pickLang('auto'));setTag(SETTINGS.treasureTag);applyLang();viewState();
 $('#status').textContent=T('s.wait');
 window.addEventListener('notePlanBridgeReady',init,{once:true});
-window.addEventListener('onViewDidAppear',()=>{q.focus();reapplySettings()});
+window.addEventListener('onViewDidAppear',()=>{q.focus();reapplySettings();if(ready)loadTitles().then(renderTitles)});
 window.addEventListener('focus',reapplySettings);
 setTimeout(init,800);
 setTimeout(()=>{if(!ready)$('#status').innerHTML='<span class="err">'+esc(T('s.bridge'))+'</span>'},4000);

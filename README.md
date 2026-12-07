@@ -9,6 +9,7 @@ A search view for the [NotePlan](https://noteplan.co) sidebar. Type and see ever
 ## Features
 
 - **Instant results in the sidebar**: every matching line with its heading, grouped by note.
+- **Matching titles at once**: while you type, matching note titles appear above the results, like NotePlan's ⌘J.
 - **Open with one click**: ⌥-click opens the note in the split view (and reuses it), ⌘-click opens a new window. Or use ↑↓ and Enter.
 - **Quick-search buttons**: whole word, notes only, journal of the last 30 days, no tasks, under a heading, open tasks, done in 30 days, newest first, your treasure tag.
 - **Filters** by date, heading, folder and line type (see the syntax below).
