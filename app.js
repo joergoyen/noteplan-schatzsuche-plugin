@@ -256,17 +256,30 @@ function loadTitles(force){
   titlesLoading=(async()=>{
     const t0=Date.now();
     try{
-      const ns=(await get(DataStore,'projectNotes'))||[];
-      const rows=await Promise.all(ns.map(async n=>{
-        const [filename,title,cd]=await Promise.all([get(n,'filename'),get(n,'title'),get(n,'changedDate')]);
+      const mk=(filename,title,cd)=>{
         if(!filename||isSpecial(filename))return null;
         const tt=String(title||filename.split('/').pop().replace(/\.\w+$/,''));
         let changed=null;try{if(cd)changed=iso(new Date(cd))}catch(e){}
         return {filename,title:tt,changed,chars:[...tt].map(c=>fold(c).charAt(0)||c)};
-      }));
+      };
+      let rows=null,via='script';
+      /* fast path: script.js reads all titles inside NotePlan and sends one JSON list */
+      try{
+        const s=await DataStore.invokePluginCommandByName('schatzsucheTitles','joergoyen.Schatzsuche',[]);
+        const arr=typeof s==='string'?JSON.parse(s):s;
+        if(Array.isArray(arr)&&arr.length)rows=arr.map(([f,t,d])=>mk(f,t,d||null));
+      }catch(e){LOG('titles via script',e.message)}
+      /* fallback: ask the bridge note by note (slower) */
+      if(!rows){via='bridge';
+        const ns=(await get(DataStore,'projectNotes'))||[];
+        rows=await Promise.all(ns.map(async n=>{
+          const [filename,title,cd]=await Promise.all([get(n,'filename'),get(n,'title'),get(n,'changedDate')]);
+          return mk(filename,title,cd);
+        }));
+      }
       TITLES=rows.filter(Boolean);TITLE_MAP.clear();for(const r of TITLES)TITLE_MAP.set(r.filename,r);
       noteCache.clear();titlesAt=Date.now();
-      LOG('titles',TITLES.length,'in',Date.now()-t0,'ms');
+      LOG('titles',TITLES.length,'in',Date.now()-t0,'ms via',via);
     }catch(e){LOG('titles',e.message)}
     titlesLoading=null;
   })();
@@ -672,7 +685,11 @@ async function readSettings(){
 /* read the settings and apply them to the view; returns true if something changed */
 let settingsKey='';
 async function applySettings(){
-  const st=await readSettings();
+  let st=await readSettings();
+  if(!Object.keys(st).length){
+    if(settingsKey)return false;                       /* empty answer: keep the last known settings */
+    await new Promise(r=>setTimeout(r,600));st=await readSettings(); /* first start: try once more */
+  }
   SETTINGS.language=st.language||'auto';
   SETTINGS.treasureTag=st.treasureTag||'#schatz';
   SETTINGS.raindropToken=st.raindropToken||'';

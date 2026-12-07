@@ -24,6 +24,12 @@
         "icon": "treasure-chest",
         "iconColor": "orange-500"
       }
+    },
+    {
+      "name": "schatzsucheTitles",
+      "description": "Internal: title list for the Schatzsuche view",
+      "jsFunction": "schatzsucheTitles",
+      "hidden": true
     }
   ],
   "plugin.settings": [

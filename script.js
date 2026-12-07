@@ -13,9 +13,24 @@ globalThis.onSettingsUpdated = async function() {
   } catch (e) {}
   for (const id of ids) {
     try {
-      await HTMLView.runJavaScript('window.schatzsucheSettingsUpdated && window.schatzsucheSettingsUpdated()', id)
+      // end with a plain string: NotePlan cannot pass a Promise back
+      await HTMLView.runJavaScript('if (window.schatzsucheSettingsUpdated) window.schatzsucheSettingsUpdated(); "ok"', id)
     } catch (e) {
       // view not open under this id – the view also re-reads its settings when it comes back into view
     }
   }
+}
+
+// Hidden command, called by the view (DataStore.invokePluginCommandByName).
+// Reads all project note titles here inside NotePlan and returns them as one JSON list:
+// [[filename, title, changed (ms)], …] – much faster than one bridge request per note.
+globalThis.schatzsucheTitles = function() {
+  const out = []
+  for (const n of DataStore.projectNotes || []) {
+    const f = n.filename
+    if (!f || /^@(Archive|Trash|Templates)/.test(f)) continue
+    const d = n.changedDate
+    out.push([f, n.title || '', d ? new Date(d).getTime() : 0])
+  }
+  return JSON.stringify(out)
 }
