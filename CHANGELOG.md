@@ -2,10 +2,10 @@
 
 ## 1.0.2 – 2026-12-07
 
-- Matching titles: while you type, note titles that match appear at once above the results (like NotePlan's ⌘J; letters in order also count). The title list is kept for the next start, so titles appear at once; it is refreshed in the background, in small steps that leave room for searches (a search that hits a timeout is retried once). Settings: on/off and how many (default 8).
+- Matching titles: while you type, note titles that match appear at once above the results (like NotePlan's ⌘J; letters in order also count). The title list is kept for the next start, so titles appear at once; it is refreshed in the background, in small steps that leave room for searches. Settings: on/off and how many (default 8).
 - Results and matching titles share one narrower column (32em) for easier reading.
 - Faster search: titles and dates come from that title list instead of one request per note; result lines are read in parallel.
-- Live search: results appear while you type (after a short pause, from 3 letters or a complete filter). Enter still works.
+- Live search: results appear while you type (after a short pause, from 3 letters or a complete filter). Only one NotePlan search runs at a time; input typed meanwhile is searched right after. Enter still works.
 - Changed settings (language, treasure tag, Raindrop token) take effect in an open view right after saving – no reload needed.
 - New settings: results shown (default 60), recent days for *Journal* and *Done* (default 30), calendar look-back (default 400).
 - Schatzkiste: no second note when NotePlan reports an error after it has already created the note.

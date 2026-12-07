@@ -4,7 +4,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const q=$('#q');
-let ready=false,sortDate=false,seq=0,lastQuery='',sel=-1,searching=0;
+let ready=false,sortDate=false,seq=0,lastQuery='',sel=-1,searching=0,queued=false,inflight='';
 const SETTINGS={language:'auto',treasureTag:'#schatz',raindropToken:'',maxResults:60,recentDays:30,scanDays:400,showTitles:true,maxTitles:8};
 /* number setting: whole number within [min,max], else the default */
 const num=(v,d,min,max)=>{const n=parseInt(String(v??'').trim(),10);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
@@ -420,6 +420,7 @@ async function rdSearch(f){
 
 /* ---------- search ---------- */
 async function search(){
+  if(searching&&q.value.trim()===inflight)return;   /* this input is already being searched */
   const v=q.value.trim(),my=++seq;
   if(!ready){$('#status').textContent=T('s.wait');return}
   lastQuery=v;sel=-1;
@@ -441,13 +442,15 @@ async function search(){
     if(!wantNP){/* Raindrop only */}
     else if(key){
       const types=npKinds.length?npKinds.map(k=>k==='Calendar'?'calendar':'notes'):['notes','calendar'];
+      /* one NotePlan search at a time: two at once can hang for 30 s.
+         While one runs, only remember that the latest input still needs a search. */
+      if(searching){if(v!==inflight)queued=true;return}
       const ts=Date.now();
       const ex=f.special?[]:['@Archive','@Trash','@Templates'];
-      let res;searching++;
-      try{
-        try{res=await DataStore.search(key,types,[],ex)}
-        catch(e){if(!/timeout/i.test(e&&e.message||''))throw e;LOG('search timeout, retry');res=await DataStore.search(key,types,[],ex)}
-      }finally{searching--}
+      let res;searching++;inflight=v;
+      try{res=await DataStore.search(key,types,[],ex)}
+      finally{searching--;inflight='';if(queued){queued=false;if(q.value.trim()!==v)setTimeout(search,0)}}
+      if(my!==seq)return;
       res=res||[];
       const tp=Date.now();
       paras=await Promise.all(res.map(p=>plainPara(p)));
