@@ -4,7 +4,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const q=$('#q');
-let ready=false,sortDate=false,seq=0,lastQuery='',sel=-1;
+let ready=false,sortDate=false,seq=0,lastQuery='',sel=-1,searching=0;
 const SETTINGS={language:'auto',treasureTag:'#schatz',raindropToken:'',maxResults:60,recentDays:30,scanDays:400,showTitles:true,maxTitles:8};
 /* number setting: whole number within [min,max], else the default */
 const num=(v,d,min,max)=>{const n=parseInt(String(v??'').trim(),10);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
@@ -273,10 +273,17 @@ function loadTitles(force){
       /* the bridge answers note by note – slow for thousands of notes, so it runs in the background
          and the result is kept in the view's storage for the next start */
       const ns=(await get(DataStore,'projectNotes'))||[];
-      const rows=await Promise.all(ns.map(async n=>{
-        const [filename,title,cd]=await Promise.all([get(n,'filename'),get(n,'title'),get(n,'changedDate')]);
-        return mk(filename,title,cd);
-      }));
+      /* small batches with pauses, and none while a search runs – otherwise
+         NotePlan's own search can time out ("API call timeout") */
+      const rows=[];
+      for(let i=0;i<ns.length;i+=100){
+        while(searching)await new Promise(r=>setTimeout(r,200));
+        rows.push(...await Promise.all(ns.slice(i,i+100).map(async n=>{
+          const [filename,title,cd]=await Promise.all([get(n,'filename'),get(n,'title'),get(n,'changedDate')]);
+          return mk(filename,title,cd);
+        })));
+        await new Promise(r=>setTimeout(r,20));
+      }
       setTitles(rows.filter(Boolean));titlesAt=Date.now();
       try{store.set('titles',JSON.stringify(TITLES.map(r=>[r.filename,r.title,r.changed])))}catch(e){LOG('titles cache',e.message)}
       LOG('titles',TITLES.length,'in',Date.now()-t0,'ms');
@@ -435,13 +442,19 @@ async function search(){
     else if(key){
       const types=npKinds.length?npKinds.map(k=>k==='Calendar'?'calendar':'notes'):['notes','calendar'];
       const ts=Date.now();
-      const res=(await DataStore.search(key,types,[],f.special?[]:['@Archive','@Trash','@Templates']))||[];
+      const ex=f.special?[]:['@Archive','@Trash','@Templates'];
+      let res;searching++;
+      try{
+        try{res=await DataStore.search(key,types,[],ex)}
+        catch(e){if(!/timeout/i.test(e&&e.message||''))throw e;LOG('search timeout, retry');res=await DataStore.search(key,types,[],ex)}
+      }finally{searching--}
+      res=res||[];
       const tp=Date.now();
       paras=await Promise.all(res.map(p=>plainPara(p)));
       LOG('timing search',tp-ts,'ms · lines',res.length,'→',Date.now()-tp,'ms');
     }else if(f.after||f.lines.size||f.heads.length){paras=await scanCalendar(f.after,f.after?SETTINGS.scanDays:SETTINGS.recentDays);note=T('s.onlycal')}
     else if(!f.kinds.has('Raindrop')){$('#status').textContent=T('s.enter');$('#results').innerHTML='';return}
-  }catch(e){LOG('error',e);if(my===seq)$('#status').innerHTML='<span class="err">✗ '+esc(e.message||e)+'</span>';return}
+  }catch(e){LOG('error',e&&e.message||String(e));if(my===seq)$('#status').innerHTML='<span class="err">✗ '+esc(e.message||e)+'</span>';return}
   if(my!==seq)return;
   const groups=new Map();
   for(const p of paras){
@@ -688,9 +701,10 @@ async function applySettings(){
   let st=await readSettings();
   if(!Object.keys(st).length){
     if(settingsKey)return false;                       /* empty answer: keep the last known settings */
-    /* first start: NotePlan may not have the settings ready yet – try a few more times */
-    for(const ms of [600,1500,3000]){await new Promise(r=>setTimeout(r,ms));st=await readSettings();if(Object.keys(st).length)break}
-  }
+    /* after a restart NotePlan gives the view no settings until they are saved once,
+       so use the ones from the last time they arrived (kept in the view's own storage) */
+    try{const c=JSON.parse(store.get('settings','{}'));if(c&&typeof c==='object'&&Object.keys(c).length){st=c;LOG('settings from last time')}}catch(e){}
+  }else{try{store.set('settings',JSON.stringify(st))}catch(e){}}
   SETTINGS.language=st.language||'auto';
   SETTINGS.treasureTag=st.treasureTag||'#schatz';
   SETTINGS.raindropToken=st.raindropToken||'';
@@ -726,7 +740,8 @@ async function init(){
   $('#status').textContent=T('s.ready');
   q.focus();
   renderTitles();
-  loadTitles().then(renderTitles);
+  /* with titles from the last start, refresh a little later so the first searches stay quick */
+  setTimeout(()=>loadTitles().then(renderTitles),TITLES.length?5000:0);
 }
 /* first paint with the last known language, before NotePlan answers */
 LANG=store.get('lang',pickLang('auto'));setTag(SETTINGS.treasureTag);applyLang();viewState();
